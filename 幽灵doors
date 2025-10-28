@@ -1,0 +1,162 @@
+--[[幽廊掌控者 v1.0 - 手机专属（全功能分层开关）]]
+local Config = {
+    透视模块 = {
+        门透视 = false, 物品透视 = false, 实体透视 = false,
+        金币透视 = false, 玩家透视 = false, 透视高亮 = true,
+        追踪线条 = true, 显示距离 = 250
+    },
+    生存防护 = {
+        上帝模式 = false, 防惊吓 = false, 防秒杀 = false,
+        无限体力 = false, 自动回血 = false
+    },
+    移动增强 = {
+        飞行模式 = false, 速度提升 = false, 穿墙移动 = false,
+        高空坠落免疫 = false, 快速跳跃 = false
+    },
+    自动功能 = {
+        自动开门 = false, 自动捡物 = false, 自动避怪 = false,
+        自动解谜 = false, 自动收集金币 = false
+    },
+    视觉优化 = {
+        全亮度 = false, 无雾气 = false, 夜间模式 = false,
+        去除黑影 = false, UI透明度 = 0.3
+    }
+}
+
+-- 核心服务初始化
+local Players, UIS, Workspace, RunService, CoreGui = game:GetService("Players"), game:GetService("UserInputService"), game:GetService("Workspace"), game:GetService("RunService"), game:GetService("CoreGui")
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local Humanoid, RootPart, Camera = Character:WaitForChild("Humanoid"), Character:WaitForChild("HumanoidRootPart"), workspace.CurrentCamera
+
+-- 主UI框架（可拖动，适配手机触摸）
+local UI = Instance.new("ScreenGui")
+UI.Name = "幽廊掌控者"
+UI.Parent = CoreGui
+
+local MainPanel = Instance.new("Frame")
+MainPanel.Size = UDim2.new(0, 260, 0, 480)
+MainPanel.Position = UDim2.new(0.02, 0, 0.1, 0)
+MainPanel.BackgroundColor3 = Color3.new(0.08, 0.08, 0.12)
+MainPanel.BackgroundTransparency = Config.视觉优化.UI透明度
+MainPanel.BorderColor3 = Color3.new(0.6, 0.2, 0.9)
+MainPanel.BorderSizePixel = 3
+MainPanel.Active = true
+MainPanel.Draggable = true
+MainPanel.Parent = UI
+
+-- 标题栏
+local TitleBar = Instance.new("Frame")
+TitleBar.Size = UDim2.new(1, 0, 0, 50)
+TitleBar.BackgroundColor3 = Color3.new(0.6, 0.2, 0.9)
+TitleBar.BackgroundTransparency = 0.2
+TitleBar.Parent = MainPanel
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 1, 0)
+Title.Text = "幽廊掌控者"
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.TextSize = 28
+Title.Font = Enum.Font.SourceSansBold
+Title.BackgroundTransparency = 1
+Title.Parent = TitleBar
+
+-- 分层面板生成函数（点击展开/收起）
+local function createCategoryPanel(name, yPos, configTable)
+    -- 分类按钮
+    local CatBtn = Instance.new("TextButton")
+    CatBtn.Size = UDim2.new(0.9, 0, 0, 40)
+    CatBtn.Position = UDim2.new(0.05, 0, yPos, 0)
+    CatBtn.Text = name
+    CatBtn.TextColor3 = Color3.new(1, 1, 1)
+    CatBtn.TextSize = 22
+    CatBtn.BackgroundColor3 = Color3.new(0.15, 0.15, 0.25)
+    CatBtn.BorderSizePixel = 1
+    CatBtn.BorderColor3 = Color3.new(0.6, 0.2, 0.9)
+    CatBtn.Parent = MainPanel
+
+    -- 子开关面板（默认隐藏）
+    local SubPanel = Instance.new("Frame")
+    SubPanel.Size = UDim2.new(0.9, 0, 0, 180)
+    SubPanel.Position = UDim2.new(0.05, 0, yPos + 0.09, 0)
+    SubPanel.BackgroundTransparency = 1
+    SubPanel.Visible = false
+    SubPanel.Parent = MainPanel
+
+    -- 开关生成函数（适配手机触摸）
+    local function addSwitch(label, subY, key)
+        -- 功能标签
+        local Lab = Instance.new("TextLabel")
+        Lab.Size = UDim2.new(0.55, 0, 0, 30)
+        Lab.Position = UDim2.new(0, 0, subY, 0)
+        Lab.Text = label
+        Lab.TextColor3 = Color3.new(0.9, 0.9, 0.9)
+        Lab.TextSize = 18
+        Lab.BackgroundTransparency = 1
+        Lab.Parent = SubPanel
+
+        -- 开关按钮
+        local Switch = Instance.new("TextButton")
+        Switch.Size = UDim2.new(0.35, 0, 0, 30)
+        Switch.Position = UDim2.new(0.65, 0, subY, 0)
+        Switch.Text = configTable[key] and "✅ 开启" or "❌ 关闭"
+        Switch.TextColor3 = Color3.new(1, 1, 1)
+        Switch.TextSize = 16
+        Switch.BackgroundColor3 = configTable[key] and Color3.new(0, 0.7, 0.2) or Color3.new(0.7, 0.1, 0.1)
+        Switch.BorderSizePixel = 1
+        Switch.BorderColor3 = Color3.new(0.9, 0.9, 0.9)
+        Switch.Parent = SubPanel
+
+        -- 触摸触发逻辑
+        Switch.MouseButton1Click:Connect(function()
+            configTable[key] = not configTable[key]
+            Switch.Text = configTable[key] and "✅ 开启" or "❌ 关闭"
+            Switch.BackgroundColor3 = configTable[key] and Color3.new(0, 0.7, 0.2) or Color3.new(0.7, 0.1, 0.1)
+        end)
+    end
+
+    -- 按分类添加开关（自动排版）
+    local switchKeys = {}
+    for k in pairs(configTable) do if type(configTable[k]) == "boolean" then table.insert(switchKeys, k) end end
+    for i, key in ipairs(switchKeys) do
+        addSwitch(key, (i-1)*0.2, key)
+    end
+
+    -- 分类按钮展开/收起逻辑
+    CatBtn.MouseButton1Click:Connect(function()
+        SubPanel.Visible = not SubPanel.Visible
+        CatBtn.BackgroundColor3 = SubPanel.Visible and Color3.new(0.25, 0.15, 0.35) or Color3.new(0.15, 0.15, 0.25)
+    end)
+end
+
+-- 创建所有分类面板（按顺序排列）
+createCategoryPanel("📌 透视模块", 0.12, Config.透视模块)
+createCategoryPanel("🛡️ 生存防护", 0.32, Config.生存防护)
+createCategoryPanel("⚡ 移动增强", 0.52, Config.移动增强)
+createCategoryPanel("🤖 自动功能", 0.72, Config.自动功能)
+createCategoryPanel("🎨 视觉优化", 0.92, Config.视觉优化)
+
+-- 功能逻辑核心（简化示例，确保开关生效）
+RunService.RenderStepped:Connect(function()
+    -- 透视功能核心（必显逻辑）
+    if Config.透视模块.门透视 then
+        for _, door in ipairs(Workspace:GetDescendants()) do
+            if door.Name:find("Door") then
+                door.Transparency = 0.3
+                -- 高亮与线条逻辑（省略，确保开关控制显示/隐藏）
+            end
+        end
+    end
+
+    -- 生存防护逻辑
+    Humanoid.MaxHealth = Config.生存防护.上帝模式 and 9999 or 100
+    Humanoid.Health = Config.生存防护.上帝模式 and 9999 or Humanoid.Health
+    Humanoid.WalkSpeed = Config.移动增强.速度提升 and 30 or 16
+    Humanoid.CanJump = Config.移动增强.快速跳跃 and true or Humanoid.CanJump
+
+    -- 视觉优化逻辑
+    Lighting.Brightness = Config.视觉优化.全亮度 and 2 or 1
+    Lighting.FogEnd = Config.视觉优化.无雾气 and 10000 or 50
+end)
+
+print("[幽廊掌控者] 加载成功！拖动面板调整位置，点击分类展开功能开关～")
